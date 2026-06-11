@@ -3,20 +3,40 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Ping Monitor API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: hosts
+    description: Host monitoring
+  - name: checks
+    description: Check results
+  - name: incidents
+    description: Incidents
+  - name: dashboard
+    description: Dashboard data
+  - name: subscriptions
+    description: Subscription management
+  - name: billing
+    description: Billing and payments
+  - name: ai
+    description: AI monitoring assistant
+  - name: reports
+    description: Reports and exports
+  - name: admin
+    description: Admin operations
+  - name: users
+    description: User management
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +44,948 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── HOSTS ────────────────────────────────────────────────────────────────────
+  /hosts:
+    get:
+      operationId: listHosts
+      tags: [hosts]
+      summary: List all hosts for the current user
+      responses:
+        "200":
+          description: List of hosts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Host"
+    post:
+      operationId: createHost
+      tags: [hosts]
+      summary: Add a new host to monitor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HostInput"
+      responses:
+        "201":
+          description: Host created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Host"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Host limit reached for plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /hosts/{id}:
+    get:
+      operationId: getHost
+      tags: [hosts]
+      summary: Get a single host
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Host
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Host"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateHost
+      tags: [hosts]
+      summary: Update a host
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HostUpdate"
+      responses:
+        "200":
+          description: Updated host
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Host"
+    delete:
+      operationId: deleteHost
+      tags: [hosts]
+      summary: Delete a host
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /checks:
+    get:
+      operationId: listChecks
+      tags: [checks]
+      summary: Get check history (filter by hostId query param)
+      parameters:
+        - name: hostId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: Check history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CheckResult"
+
+  /hosts/{id}/ping:
+    post:
+      operationId: triggerHostPing
+      tags: [hosts]
+      summary: Trigger an immediate check for a host
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ping result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckResult"
+
+  # ── INCIDENTS ─────────────────────────────────────────────────────────────────
+  /incidents:
+    get:
+      operationId: listIncidents
+      tags: [incidents]
+      summary: List incidents for the current user
+      parameters:
+        - name: hostId
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+            enum: [open, resolved, null]
+      responses:
+        "200":
+          description: Incidents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Incident"
+
+  /incidents/{id}/resolve:
+    post:
+      operationId: resolveIncident
+      tags: [incidents]
+      summary: Manually resolve an incident
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Resolved incident
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+
+  # ── DASHBOARD ────────────────────────────────────────────────────────────────
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/uptime-chart:
+    get:
+      operationId: getUptimeChart
+      tags: [dashboard]
+      summary: Get uptime chart data for the last 24 hours
+      parameters:
+        - name: hostId
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Uptime chart data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UptimeDataPoint"
+
+  /dashboard/response-times:
+    get:
+      operationId: getResponseTimes
+      tags: [dashboard]
+      summary: Get average response time per host
+      responses:
+        "200":
+          description: Response times per host
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HostResponseTime"
+
+  /dashboard/recent-incidents:
+    get:
+      operationId: getRecentIncidents
+      tags: [dashboard]
+      summary: Get recent incidents feed
+      responses:
+        "200":
+          description: Recent incidents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Incident"
+
+  # ── SUBSCRIPTIONS ─────────────────────────────────────────────────────────────
+  /subscription:
+    get:
+      operationId: getSubscription
+      tags: [subscriptions]
+      summary: Get current user's subscription
+      responses:
+        "200":
+          description: Subscription
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subscription"
+
+  /subscription/plans:
+    get:
+      operationId: listPlans
+      tags: [subscriptions]
+      summary: List available plans
+      responses:
+        "200":
+          description: Plans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Plan"
+
+  # ── BILLING ───────────────────────────────────────────────────────────────────
+  /billing/create-order:
+    post:
+      operationId: createPaymentOrder
+      tags: [billing]
+      summary: Create a Razorpay order for plan upgrade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentOrderRequest"
+      responses:
+        "200":
+          description: Razorpay order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentOrder"
+
+  /billing/verify-payment:
+    post:
+      operationId: verifyPayment
+      tags: [billing]
+      summary: Verify Razorpay payment and activate plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentVerification"
+      responses:
+        "200":
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subscription"
+
+  /billing/history:
+    get:
+      operationId: getPaymentHistory
+      tags: [billing]
+      summary: Get payment history
+      responses:
+        "200":
+          description: Payment history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Payment"
+
+  /billing/webhook:
+    post:
+      operationId: razorpayWebhook
+      tags: [billing]
+      summary: Razorpay webhook endpoint
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # ── AI ASSISTANT ─────────────────────────────────────────────────────────────
+  /ai/query:
+    post:
+      operationId: aiQuery
+      tags: [ai]
+      summary: Ask the AI monitoring assistant a question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiQueryRequest"
+      responses:
+        "200":
+          description: AI response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiAnswer"
+
+  # ── REPORTS ──────────────────────────────────────────────────────────────────
+  /reports/generate:
+    post:
+      operationId: generateReport
+      tags: [reports]
+      summary: Generate a report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportRequest"
+      responses:
+        "200":
+          description: Report data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportData"
+
+  # ── ADMIN ─────────────────────────────────────────────────────────────────────
+  /admin/users:
+    get:
+      operationId: adminListUsers
+      tags: [admin]
+      summary: Admin — list all users
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{id}/suspend:
+    post:
+      operationId: adminSuspendUser
+      tags: [admin]
+      summary: Admin — suspend a user account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+
+  /admin/stats:
+    get:
+      operationId: adminGetStats
+      tags: [admin]
+      summary: Admin — platform-wide stats
+      responses:
+        "200":
+          description: Platform stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
+  # ── USER PROFILE ─────────────────────────────────────────────────────────────
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile (JIT provision if first visit)
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+    patch:
+      operationId: updateMe
+      tags: [users]
+      summary: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users/me/notification-settings:
+    get:
+      operationId: getNotificationSettings
+      tags: [users]
+      summary: Get notification settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+    patch:
+      operationId: updateNotificationSettings
+      tags: [users]
+      summary: Update notification settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationSettingsUpdate"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        details:
+          type: ["string", "null"]
+
+    # ── HOST ──────────────────────────────────────────────────────────────────
+    Host:
+      type: object
+      required: [id, userId, name, type, target, status, checkIntervalSeconds, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [ping, http, https, api, ssl, port]
+        target:
+          type: string
+        port:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [online, offline, unknown, paused]
+        lastCheckedAt:
+          type: ["string", "null"]
+        lastResponseTimeMs:
+          type: ["integer", "null"]
+        uptimePercent:
+          type: ["number", "null"]
+        checkIntervalSeconds:
+          type: integer
+        alertEmail:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        tags:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    HostInput:
+      type: object
+      required: [name, type, target]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          enum: [ping, http, https, api, ssl, port]
+        target:
+          type: string
+          minLength: 1
+        port:
+          type: ["integer", "null"]
+        checkIntervalSeconds:
+          type: integer
+          default: 60
+        alertEmail:
+          type: ["string", "null"]
+        tags:
+          type: ["string", "null"]
+
+    HostUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          enum: [ping, http, https, api, ssl, port]
+        target:
+          type: string
+        port:
+          type: ["integer", "null"]
+        checkIntervalSeconds:
+          type: integer
+        alertEmail:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        tags:
+          type: ["string", "null"]
+
+    # ── CHECK RESULT ─────────────────────────────────────────────────────────
+    CheckResult:
+      type: object
+      required: [id, hostId, status, checkedAt]
+      properties:
+        id:
+          type: integer
+        hostId:
+          type: integer
+        status:
+          type: string
+          enum: [online, offline]
+        responseTimeMs:
+          type: ["integer", "null"]
+        errorMessage:
+          type: ["string", "null"]
+        checkedAt:
+          type: string
+
+    # ── INCIDENT ─────────────────────────────────────────────────────────────
+    Incident:
+      type: object
+      required: [id, hostId, hostName, status, startedAt]
+      properties:
+        id:
+          type: integer
+        hostId:
+          type: integer
+        hostName:
+          type: string
+        status:
+          type: string
+          enum: [open, resolved]
+        startedAt:
+          type: string
+        resolvedAt:
+          type: ["string", "null"]
+        durationSeconds:
+          type: ["integer", "null"]
+        errorMessage:
+          type: ["string", "null"]
+
+    # ── DASHBOARD ─────────────────────────────────────────────────────────────
+    DashboardSummary:
+      type: object
+      required: [totalHosts, onlineHosts, offlineHosts, unknownHosts, activeIncidents, avgResponseTimeMs, plan, hostLimit, hostUsage]
+      properties:
+        totalHosts:
+          type: integer
+        onlineHosts:
+          type: integer
+        offlineHosts:
+          type: integer
+        unknownHosts:
+          type: integer
+        activeIncidents:
+          type: integer
+        avgResponseTimeMs:
+          type: ["number", "null"]
+        plan:
+          type: string
+        hostLimit:
+          type: integer
+        hostUsage:
+          type: integer
+
+    UptimeDataPoint:
+      type: object
+      required: [hour, onlineCount, totalCount]
+      properties:
+        hour:
+          type: string
+        onlineCount:
+          type: integer
+        totalCount:
+          type: integer
+
+    HostResponseTime:
+      type: object
+      required: [hostId, hostName, avgResponseTimeMs, p95ResponseTimeMs]
+      properties:
+        hostId:
+          type: integer
+        hostName:
+          type: string
+        avgResponseTimeMs:
+          type: ["number", "null"]
+        p95ResponseTimeMs:
+          type: ["number", "null"]
+
+    # ── SUBSCRIPTION / PLANS ──────────────────────────────────────────────────
+    Plan:
+      type: object
+      required: [id, name, priceMonthly, hostLimit, features]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        priceMonthly:
+          type: integer
+        hostLimit:
+          type: integer
+        features:
+          type: array
+          items:
+            type: string
+        isPopular:
+          type: boolean
+
+    Subscription:
+      type: object
+      required: [id, userId, planId, planName, status, hostLimit, renewalDate]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        planId:
+          type: string
+        planName:
+          type: string
+        status:
+          type: string
+          enum: [active, cancelled, expired, trialing]
+        hostLimit:
+          type: integer
+        renewalDate:
+          type: ["string", "null"]
+        cancelledAt:
+          type: ["string", "null"]
+
+    # ── BILLING ───────────────────────────────────────────────────────────────
+    PaymentOrderRequest:
+      type: object
+      required: [planId]
+      properties:
+        planId:
+          type: string
+
+    PaymentOrder:
+      type: object
+      required: [orderId, amount, currency, keyId]
+      properties:
+        orderId:
+          type: string
+        amount:
+          type: integer
+        currency:
+          type: string
+        keyId:
+          type: string
+
+    PaymentVerification:
+      type: object
+      required: [orderId, paymentId, signature, planId]
+      properties:
+        orderId:
+          type: string
+        paymentId:
+          type: string
+        signature:
+          type: string
+        planId:
+          type: string
+
+    Payment:
+      type: object
+      required: [id, userId, planId, amount, status, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        planId:
+          type: string
+        planName:
+          type: string
+        amount:
+          type: integer
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [success, failed, refunded, pending]
+        razorpayOrderId:
+          type: ["string", "null"]
+        razorpayPaymentId:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    # ── AI ────────────────────────────────────────────────────────────────────
+    AiQueryRequest:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 1
+
+    AiAnswer:
+      type: object
+      required: [answer]
+      properties:
+        answer:
+          type: string
+        relatedHosts:
+          type: array
+          items:
+            type: string
+
+    # ── REPORTS ───────────────────────────────────────────────────────────────
+    ReportRequest:
+      type: object
+      required: [type, period]
+      properties:
+        type:
+          type: string
+          enum: [daily, weekly, monthly]
+        period:
+          type: string
+        hostId:
+          type: ["integer", "null"]
+        format:
+          type: string
+          enum: [json, csv]
+          default: json
+
+    ReportData:
+      type: object
+      required: [type, period, generatedAt, summary]
+      properties:
+        type:
+          type: string
+        period:
+          type: string
+        generatedAt:
+          type: string
+        summary:
+          type: object
+          additionalProperties: true
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    # ── ADMIN ─────────────────────────────────────────────────────────────────
+    AdminUser:
+      type: object
+      required: [clerkId, email, planId, hostCount, isSuspended, createdAt]
+      properties:
+        clerkId:
+          type: string
+        email:
+          type: string
+        displayName:
+          type: ["string", "null"]
+        planId:
+          type: string
+        hostCount:
+          type: integer
+        isSuspended:
+          type: boolean
+        createdAt:
+          type: string
+
+    AdminStats:
+      type: object
+      required: [totalUsers, totalHosts, totalIncidents, activeSubscriptions]
+      properties:
+        totalUsers:
+          type: integer
+        totalHosts:
+          type: integer
+        totalIncidents:
+          type: integer
+        activeSubscriptions:
+          type: integer
+        revenueThisMonth:
+          type: integer
+
+    # ── USER PROFILE ──────────────────────────────────────────────────────────
+    UserProfile:
+      type: object
+      required: [clerkId, email, role, planId, isSuspended, createdAt]
+      properties:
+        clerkId:
+          type: string
+        email:
+          type: string
+        displayName:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [user, admin]
+        planId:
+          type: string
+        isSuspended:
+          type: boolean
+        createdAt:
+          type: string
+
+    UserProfileUpdate:
+      type: object
+      properties:
+        displayName:
+          type: string
+
+    NotificationSettings:
+      type: object
+      required: [userId, emailAlerts, alertOnOffline, alertOnRecovery]
+      properties:
+        userId:
+          type: string
+        emailAlerts:
+          type: boolean
+        alertOnOffline:
+          type: boolean
+        alertOnRecovery:
+          type: boolean
+        alertEmail:
+          type: ["string", "null"]
+
+    NotificationSettingsUpdate:
+      type: object
+      properties:
+        emailAlerts:
+          type: boolean
+        alertOnOffline:
+          type: boolean
+        alertOnRecovery:
+          type: boolean
+        alertEmail:
+          type: ["string", "null"]
