@@ -99,9 +99,9 @@ export default function Billing() {
                       </div>
                       <div>
                         <h3 className="text-xl font-bold text-white uppercase tracking-wider">{subscription?.planName || 'FREE'}</h3>
-                        <p className="text-sm text-slate-400">
+                        <div className="text-sm text-slate-400 flex items-center gap-1">
                           Status: <Badge variant="outline" className="ml-1 bg-emerald-500/10 text-emerald-500 border-emerald-500/30">{subscription?.status || 'active'}</Badge>
-                        </p>
+                        </div>
                       </div>
                     </div>
                   </div>
